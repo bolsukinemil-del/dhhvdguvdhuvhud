@@ -1,0 +1,433 @@
+-- ====================================
+-- FPS CLICK ULTIMATE - ALL BUGS FIXED
+-- ESP не пропадает, BHOP работает
+-- ====================================
+
+print("[FPS] Loading bug-fixed version...")
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Settings
+local ESP_ON = false
+local AIM_ON = false
+local WALL_ON = false
+local BHOP_ON = false
+
+-- Storage
+local espHighlights = {}
+local fovCircle = nil
+local aimConn = nil
+local bhopConn = nil
+local wallParts = {}
+
+-- 1. CREATE SIMPLE INTERFACE
+local MainGUI = Instance.new("ScreenGui")
+MainGUI.Name = "FPS_GUI"
+MainGUI.ResetOnSpawn = false
+MainGUI.Parent = game.CoreGui
+
+-- Main button
+local MainBtn = Instance.new("TextButton")
+MainBtn.Text = "⚙️"
+MainBtn.Size = UDim2.new(0, 45, 0, 45)
+MainBtn.Position = UDim2.new(1, -55, 0, 200)
+MainBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+MainBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MainBtn.Font = Enum.Font.SourceSansBold
+MainBtn.TextSize = 20
+MainBtn.BorderSizePixel = 0
+MainBtn.Parent = MainGUI
+
+-- Menu
+local Menu = Instance.new("Frame")
+Menu.Size = UDim2.new(0, 200, 0, 200)
+Menu.Position = UDim2.new(0.5, -100, 0.5, -100)
+Menu.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+Menu.BorderSizePixel = 0
+Menu.Visible = false
+Menu.Parent = MainGUI
+
+-- Buttons
+local ESPBtn = Instance.new("TextButton")
+ESPBtn.Text = "📡 Вх"
+ESPBtn.Size = UDim2.new(0.9, 0, 0, 35)
+ESPBtn.Position = UDim2.new(0.05, 0, 0, 20)
+ESPBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+ESPBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ESPBtn.Font = Enum.Font.SourceSansBold
+ESPBtn.TextSize = 14
+ESPBtn.Parent = Menu
+
+local AimBtn = Instance.new("TextButton")
+AimBtn.Text = "🎯 Аим"
+AimBtn.Size = UDim2.new(0.9, 0, 0, 35)
+AimBtn.Position = UDim2.new(0.05, 0, 0, 65)
+AimBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+AimBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+AimBtn.Font = Enum.Font.SourceSansBold
+AimBtn.TextSize = 14
+AimBtn.Parent = Menu
+
+local WallBtn = Instance.new("TextButton")
+WallBtn.Text = "🔫 Стены"
+WallBtn.Size = UDim2.new(0.9, 0, 0, 35)
+WallBtn.Position = UDim2.new(0.05, 0, 0, 110)
+WallBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+WallBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+WallBtn.Font = Enum.Font.SourceSansBold
+WallBtn.TextSize = 14
+WallBtn.Parent = Menu
+
+local BhopBtn = Instance.new("TextButton")
+BhopBtn.Text = "🐰 Прыжки"
+BhopBtn.Size = UDim2.new(0.9, 0, 0, 35)
+BhopBtn.Position = UDim2.new(0.05, 0, 0, 155)
+BhopBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+BhopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+BhopBtn.Font = Enum.Font.SourceSansBold
+BhopBtn.TextSize = 14
+BhopBtn.Parent = Menu
+
+print("[FPS] Interface created")
+
+-- ====================================
+-- ESP SYSTEM (НЕ ПРОПАДАЕТ)
+-- ====================================
+
+local function CreateESP(player, character)
+    if espHighlights[player] then
+        espHighlights[player]:Destroy()
+    end
+    
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ESP_" .. player.Name
+    highlight.FillColor = Color3.fromRGB(0, 255, 0)
+    highlight.FillTransparency = 0.7
+    highlight.OutlineColor = Color3.fromRGB(0, 255, 0)
+    highlight.Parent = character
+    
+    espHighlights[player] = highlight
+    
+    -- Следим за смертью и возрождением
+    local humanoid = character:FindFirstChild("Humanoid")
+    if humanoid then
+        -- При смерти делаем прозрачным
+        humanoid.Died:Connect(function()
+            if highlight then
+                highlight.FillTransparency = 0.95
+                highlight.OutlineTransparency = 0.95
+            end
+        end)
+        
+        -- При возрождении возвращаем
+        character.ChildAdded:Connect(function(child)
+            if child:IsA("Humanoid") then
+                wait(1) -- Ждем появления
+                if highlight then
+                    highlight.FillTransparency = 0.7
+                    highlight.OutlineTransparency = 0
+                end
+            end
+        end)
+    end
+end
+
+ESPBtn.MouseButton1Click:Connect(function()
+    ESP_ON = not ESP_ON
+    
+    if ESP_ON then
+        ESPBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        print("[ESP] ON")
+        
+        -- Включаем ESP для всех
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                if player.Character then
+                    CreateESP(player, player.Character)
+                end
+                
+                player.CharacterAdded:Connect(function(char)
+                    if ESP_ON then
+                        CreateESP(player, char)
+                    end
+                end)
+            end
+        end
+    else
+        ESPBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+        print("[ESP] OFF")
+        
+        for _, highlight in pairs(espHighlights) do
+            if highlight then
+                highlight:Destroy()
+            end
+        end
+        espHighlights = {}
+    end
+end)
+
+-- ====================================
+-- AIMBOT SYSTEM
+-- ====================================
+
+AimBtn.MouseButton1Click:Connect(function()
+    AIM_ON = not AIM_ON
+    
+    if AIM_ON then
+        AimBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        print("[AIMBOT] ON")
+        
+        -- Создаем круг FOV
+        local FOVGui = Instance.new("ScreenGui")
+        FOVGui.Name = "FOV_GUI"
+        FOVGui.Parent = MainGUI
+        
+        fovCircle = Instance.new("Frame")
+        fovCircle.Size = UDim2.new(0, 150, 0, 150)
+        fovCircle.Position = UDim2.new(0.5, -75, 0.5, -75)
+        fovCircle.BackgroundTransparency = 1
+        fovCircle.Parent = FOVGui
+        
+        local CircleStroke = Instance.new("UIStroke")
+        CircleStroke.Color = Color3.fromRGB(255, 0, 0)
+        CircleStroke.Thickness = 2
+        CircleStroke.Transparency = 0.4
+        CircleStroke.Parent = fovCircle
+        
+        -- Быстрый аимбот
+        aimConn = RunService.RenderStepped:Connect(function()
+            if not AIM_ON then return end
+            
+            for _, player in pairs(Players:GetPlayers()) do
+                if player ~= LocalPlayer and player.Character then
+                    local head = player.Character:FindFirstChild("Head")
+                    if head then
+                        Camera.CFrame = CFrame.new(Camera.CFrame.Position, head.Position)
+                        break
+                    end
+                end
+            end
+        end)
+        
+    else
+        AimBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+        print("[AIMBOT] OFF")
+        
+        if aimConn then
+            aimConn:Disconnect()
+            aimConn = nil
+        end
+        
+        if fovCircle then
+            fovCircle.Parent:Destroy()
+            fovCircle = nil
+        end
+    end
+end)
+
+-- ====================================
+-- WALLBANG SYSTEM
+-- ====================================
+
+WallBtn.MouseButton1Click:Connect(function()
+    WALL_ON = not WALL_ON
+    
+    if WALL_ON then
+        WallBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        print("[WALLBANG] ON")
+        
+        -- Делаем стены прозрачными
+        for _, part in pairs(workspace:GetDescendants()) do
+            if part:IsA("BasePart") then
+                local isPlayer = false
+                local parent = part.Parent
+                while parent do
+                    if parent:IsA("Model") and Players:GetPlayerFromCharacter(parent) then
+                        isPlayer = true
+                        break
+                    end
+                    parent = parent.Parent
+                end
+                
+                if not isPlayer then
+                    table.insert(wallParts, {
+                        Part = part,
+                        CanCollide = part.CanCollide,
+                        Transparency = part.Transparency
+                    })
+                    
+                    part.CanCollide = false
+                    part.Transparency = 0.8
+                end
+            end
+        end
+        
+    else
+        WallBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+        print("[WALLBANG] OFF")
+        
+        for _, data in pairs(wallParts) do
+            if data.Part and data.Part.Parent then
+                data.Part.CanCollide = data.CanCollide
+                data.Part.Transparency = data.Transparency
+            end
+        end
+        wallParts = {}
+    end
+end)
+
+-- ====================================
+-- BHOP SYSTEM (АВТОМАТИЧЕСКИЙ)
+-- ====================================
+
+BhopBtn.MouseButton1Click:Connect(function()
+    BHOP_ON = not BHOP_ON
+    
+    if BHOP_ON then
+        BhopBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        print("[BHOP] ON - Автоматические прыжки и скорость!")
+        
+        local baseSpeed = 35  -- Базовая скорость
+        local maxSpeed = 120   -- Максимальная скорость
+        local jumpPower = 55   -- Сила прыжка
+        local currentSpeed = baseSpeed
+        local acceleration = 3  -- Ускорение за каждый прыжок
+        local speedResetTime = 5 -- Через сколько секунд сбросить скорость
+        local lastJumpTime = tick()
+        
+        bhopConn = RunService.Heartbeat:Connect(function()
+            if not BHOP_ON then return end
+            
+            local character = LocalPlayer.Character
+            if not character then return end
+            
+            local humanoid = character:FindFirstChild("Humanoid")
+            if not humanoid then return end
+            
+            local rootPart = character:FindFirstChild("HumanoidRootPart")
+            if not rootPart then return end
+            
+            -- Автоматический прыжок, когда персонаж на земле
+            if humanoid.FloorMaterial ~= Enum.Material.Air and humanoid.Health > 0 then
+                -- Прыгаем
+                humanoid.Jump = true
+                lastJumpTime = tick()
+                
+                -- Увеличиваем скорость
+                currentSpeed = currentSpeed + acceleration
+                if currentSpeed > maxSpeed then
+                    currentSpeed = maxSpeed
+                end
+                
+                -- Устанавливаем новую скорость
+                humanoid.WalkSpeed = currentSpeed
+                humanoid.JumpPower = jumpPower
+                
+                -- Автоматическое движение вперед в направлении камеры
+                local cameraDirection = Camera.CFrame.LookVector
+                local moveDirection = Vector3.new(cameraDirection.X, 0, cameraDirection.Z).Unit
+                
+                -- Применяем импульс для быстрого движения
+                if rootPart and rootPart:IsA("BasePart") then
+                    local currentVelocity = rootPart.Velocity
+                    local newVelocity = Vector3.new(
+                        moveDirection.X * currentSpeed,
+                        currentVelocity.Y,
+                        moveDirection.Z * currentSpeed
+                    )
+                    rootPart.Velocity = newVelocity
+                end
+                
+                -- Лог скорости (раз в несколько прыжков)
+                if math.random(1, 5) == 1 then
+                    print("[BHOP] Speed: " .. math.floor(currentSpeed) .. " | JumpPower: " .. jumpPower)
+                end
+            end
+            
+            -- Сброс скорости если долго не прыгали
+            if tick() - lastJumpTime > speedResetTime then
+                currentSpeed = baseSpeed
+            end
+            
+            -- Управление прыжком в воздухе (если нужно)
+            if humanoid.FloorMaterial == Enum.Material.Air then
+                -- Можно добавить контроль в воздухе если нужно
+                humanoid.WalkSpeed = currentSpeed
+            end
+        end)
+        
+    else
+        BhopBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+        print("[BHOP] OFF")
+        
+        if bhopConn then
+            bhopConn:Disconnect()
+            bhopConn = nil
+        end
+        
+        if LocalPlayer.Character then
+            local humanoid = LocalPlayer.Character:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = 16
+                humanoid.JumpPower = 50
+            end
+        end
+    end
+end)
+
+-- ====================================
+-- MENU CONTROL
+-- ====================================
+
+MainBtn.MouseButton1Click:Connect(function()
+    Menu.Visible = not Menu.Visible
+    print("[MENU] " .. (Menu.Visible and "OPEN" or "CLOSE"))
+end)
+
+-- ====================================
+-- AUTO-UPDATE
+-- ====================================
+
+-- Авто ESP для новых игроков
+Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function(char)
+        if ESP_ON and player ~= LocalPlayer then
+            CreateESP(player, char)
+        end
+    end)
+end)
+
+-- Очистка
+Players.PlayerRemoving:Connect(function(player)
+    if espHighlights[player] then
+        espHighlights[player]:Destroy()
+        espHighlights[player] = nil
+    end
+end)
+
+-- ====================================
+-- START
+-- ====================================
+
+print("\n" .. string.rep("=", 50))
+print("🔥 FPS CLICK - ALL BUGS FIXED")
+print(string.rep("=", 50))
+print("📍 Look for gray button: ⚙️")
+print("📍 Location: RIGHT side of screen")
+print("\n🎯 FEATURES:")
+print("   1. 📡 Вх - ESP (stays after death)")
+print("   2. 🎯 Аим - Fast aimbot + red circle")
+print("   3. 🔫 Стены - Shoot through walls")
+print("   4. 🐰 Прыжки - AUTOMATIC BHOP (no need to hold SPACE)")
+print("\n⚙️ HOW TO USE:")
+print("   • Click ⚙️ to open menu")
+print("   • For BHOP: Just turn ON - auto jumps and speed!")
+print("   • Speed increases with each jump automatically")
+print(string.rep("=", 50))
+
+print("\n✅ System ready!")
